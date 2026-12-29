@@ -1,11 +1,76 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="style.css"><title>WordLab</title></head><body>
-<nav><b>&lt;WordLab/&gt;</b><a href="#projects">Projects</a><a href="#about">About</a><a href="#faq">FAQ</a><a class="btn main" href="ai.html">Sign up / Log in</a></nav>
-<section style="text-align:center;padding-block:70px"><h1>Code. Learn.<br>Create.</h1><p>Open-source AI and learning games that run in your browser.</p><a class="btn main" href="ai.html">Start chatting</a> <a class="btn" href="games.html">Play games</a></section>
-<section id="projects"><h2>Projects</h2><div class="grid">
-<a class="card" href="ai.html"><h3>💻 Code AI</h3>A coding assistant powered by Qwen2.5 Coder.</a>
-<a class="card" href="games.html#play"><h3>🧩 Word Games</h3>Build and spell English words.</a>
-<a class="card" href="games.html#ai"><h3>✨ AI Word Lab</h3>Generate vocabulary lists by topic.</a>
-</div></section>
-<section id="about"><h2>About</h2><div class="grid"><div class="card"><h3>Free</h3>No paid API is needed.</div><div class="card"><h3>Private</h3>The model runs on your device and chats stay in your browser.</div><div class="card"><h3>Open</h3>Built with open-source tools.</div></div></section>
-<section id="faq"><h2>FAQ</h2><div class="card"><b>What do I need?</b><p>A browser with WebGPU. The first chat downloads about 1 GB.</p><b>Is the AI always right?</b><p>No. Test the code before you use it.</p></div></section>
-<footer>WordLab · made for learners</footer></body></html>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>WordLab AI</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="app">
+<aside><b style="color:#b4ff39;font-size:1.3rem">&lt;/&gt; WordLab AI</b><button id="new" class="main">+ New chat</button><div id="list" style="display:grid;gap:6px"></div><button id="pro">★ Upgrade to Pro</button><small id="who" style="margin-top:auto"></small><button id="auth">Log in / Sign up</button></aside>
+<div class="chat"><div id="log" aria-live="polite"></div>
+<form id="f"><input id="q" placeholder="Ask anything about code…" aria-label="Message"><button id="send" class="main">Send</button></form>
+<small>AI can make mistakes. Test code before using it. Don't paste passwords or secret keys.</small></div>
+</div>
+<dialog id="dlg"><h3>Your account</h3><input id="email" type="email" placeholder="Email" aria-label="Email"><input id="pass" type="password" placeholder="Password (8+ characters)" aria-label="Password"><p id="note" role="status"></p><button id="in" class="main">Log in</button> <button id="up">Sign up</button> <button id="x">Close</button></dialog>
+<dialog id="plans"><h3>Plans</h3><p><b>Guest</b>: 3 messages, not saved.</p><p><b>Free account</b>: more messages, saved chats, longer answers.</p><p><b>Pro</b>: coming soon. No payment is collected.</p><button id="y" class="main">OK</button></dialog>
+<script type="module">
+// Paste your Supabase project URL and publishable (anon) key here. Never paste the secret key.
+const SUPABASE_URL="",SUPABASE_KEY="";
+const $=id=>document.getElementById(id);
+const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+let sb,user=null,chats=[],cur,engine,busy=false,used=get("guestUsed",0);
+const bubble=m=>{const d=document.createElement("div");d.className=m.role==="user"?"m me":"m";d.textContent=m.content;$("log").append(d);$("log").scrollTop=1e9;return d};
+function render(){
+  $("who").textContent=user?user.email:"Guest trial: "+Math.max(0,3-used)+" messages left";
+  $("auth").textContent=user?"Log out":"Log in / Sign up";
+  $("list").replaceChildren(...chats.filter(c=>c.msgs.length).map(c=>{const b=document.createElement("button");b.textContent=c.msgs[0].content.slice(0,24);b.onclick=()=>{if(!busy){cur=c;render()}};return b}));
+  $("log").replaceChildren();
+  if(cur.msgs.length)cur.msgs.forEach(bubble);else bubble({content:"What can I help you code today?"});
+}
+const fresh=()=>{cur={msgs:[]};render()};
+function load(u){user=u;chats=u?get("chats:"+u.id,[]):[];fresh()}
+load(null);
+if(SUPABASE_URL&&SUPABASE_KEY){
+  try{
+    const {createClient}=await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm");
+    sb=createClient(SUPABASE_URL,SUPABASE_KEY);
+    sb.auth.onAuthStateChange((_,s)=>{const u=s?.user??null;if(u?.id!==user?.id)load(u)});
+  }catch{$("note").textContent="Login service could not load."}
+}
+async function sign(kind){
+  if(!sb){$("note").textContent="Accounts are not set up yet.";return}
+  const email=$("email").value.trim(),password=$("pass").value;
+  if(!email||password.length<8){$("note").textContent="Enter an email and 8+ characters.";return}
+  const {data,error}=await sb.auth[kind]({email,password});
+  $("pass").value="";
+  if(error)$("note").textContent=error.message;
+  else if(data.session)$("dlg").close();
+  else $("note").textContent="Check your email to confirm your account.";
+}
+$("in").onclick=()=>sign("signInWithPassword");
+$("up").onclick=()=>sign("signUp");
+$("auth").onclick=async()=>{if(busy)return;if(user)await sb.auth.signOut();else $("dlg").showModal()};
+$("x").onclick=()=>$("dlg").close();
+$("pro").onclick=()=>$("plans").showModal();
+$("y").onclick=()=>$("plans").close();
+$("new").onclick=()=>{if(!busy)fresh()};
+$("f").onsubmit=async e=>{
+  e.preventDefault();
+  const q=$("q").value.trim();
+  if(!q||busy)return;
+  if(!user&&used>=3){$("dlg").showModal();$("note").textContent="Trial finished. Sign up to continue.";return}
+  busy=true;$("send").disabled=true;$("q").value="";
+  const chat=cur,list=chats,who=user,msg={role:"user",content:q};
+  bubble(msg);const out=bubble({content:"…"});
+  try{
+    if(!navigator.gpu)throw new Error("This browser does not support WebGPU.");
+    if(!engine){
+      const {CreateMLCEngine}=await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm");
+      engine=await CreateMLCEngine("Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC",{initProgressCallback:p=>out.textContent="Loading model (first time about 1 GB): "+Math.round(p.progress*100)+"%"});
+    }
+    const stream=await engine.chat.completions.create({stream:true,temperature:.2,max_tokens:who?800:350,messages:[{role:"system",content:"You are a helpful coding assistant. Give short working code and a brief explanation. Reply in the user's language."},...chat.msgs.slice(-4),msg]});
+    let text="";
+    for await(const c of stream){text+=c.choices[0]?.delta.content||"";out.textContent=text;$("log").scrollTop=1e9}
+    if(!list.includes(chat))list.unshift(chat);
+    chat.msgs.push(msg,{role:"assistant",content:text});
+    if(who)set("chats:"+who.id,list);else set("guestUsed",++used);
+    if(user?.id===who?.id){cur=chat;render()}
+  }catch(err){out.textContent="Error: "+err.message}
+  busy=false;$("send").disabled=false;
+};
+</script></body></html>
