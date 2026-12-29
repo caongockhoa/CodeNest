@@ -19,3 +19,4 @@ aside{border-right:1px solid #262938;padding:14px;overflow-y:auto;display:flex;f
 form{display:flex;gap:8px}form input{flex:1;min-width:0}
 dialog{background:#0f1016;color:#e9ecf5;border:1px solid #b4ff39;border-radius:16px;max-width:360px}
 @media(max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:30vh;border-right:0;border-bottom:1px solid #262938}}
+dialog input{width:100%;margin:5px 0}
