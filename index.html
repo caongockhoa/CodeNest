@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>CodeNest</title><link rel="stylesheet" href="style.css"></head><body>
+<div class="app">
+<aside><b style="color:#b4ff39;font-size:1.3rem">&lt;/&gt; CodeNest</b><button id="new" class="main">+ New chat</button><div id="list" style="display:grid;gap:6px"></div><button id="pro">★ Upgrade to Pro</button><small id="who" style="margin-top:auto"></small><button id="auth">Log in / Sign up</button></aside>
+<div class="chat"><div id="log" aria-live="polite"></div>
+<form id="f"><input id="q" placeholder="Ask anything about code…" aria-label="Message"><button id="send" class="main">Send</button></form>
+<small>AI can make mistakes. Test code before using it. Don't paste passwords or secret keys.</small></div>
+</div>
+<dialog id="dlg"><h3>Your account</h3><input id="email" type="email" placeholder="Email" aria-label="Email"><input id="pass" type="password" placeholder="Password (8+ characters)" aria-label="Password"><p id="note" role="status"></p><button id="in" class="main">Log in</button> <button id="up">Sign up</button> <button id="x">Close</button></dialog>
+<dialog id="plans"><h3>Plans</h3><p><b>Guest</b>: 3 messages, not saved.</p><p><b>Free account</b>: more messages, saved chats, longer answers.</p><p><b>Pro</b>: coming soon. No payment is collected.</p><button id="y" class="main">OK</button></dialog>
+<script type="module" src="app.js"></script></body></html>
