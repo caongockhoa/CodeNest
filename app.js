@@ -45,6 +45,10 @@ const oauth=async provider=>{
   if(error)$("note").textContent=error.message;
 };
 $("gh").onclick=()=>oauth("github");
+$("nt").onclick=()=>oauth("notion");
+$("dc").onclick=()=>oauth("discord");
+$("zm").onclick=()=>oauth("zoom");
+$("sp").onclick=()=>oauth("spotify");
 $("in").onclick=()=>sign("signInWithPassword");
 $("up").onclick=()=>sign("signUp");
 $("auth").onclick=async()=>{if(busy)return;if(user)await sb.auth.signOut();else $("dlg").showModal()};
