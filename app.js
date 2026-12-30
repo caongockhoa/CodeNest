@@ -1,15 +1,16 @@
 import {SUPABASE_URL,SUPABASE_KEY} from "./config.js";
 const $=id=>document.getElementById(id);
+const chat_has=()=>cur.msgs.length>0;
 const get=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
 const set=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
-let sb,user=null,chats=[],cur,engine,busy=false,used=get("guestUsed",0);
+let sb,user=null,chats=[],cur,engine,loaded,file=null,busy=false,used=get("guestUsed",0);
 const bubble=m=>{const d=document.createElement("div");d.className=m.role==="user"?"m me":"m";d.textContent=m.content;$("log").append(d);$("log").scrollTop=1e9;return d};
 function render(){
   $("who").textContent=user?user.email:"Guest trial: "+Math.max(0,3-used)+" messages left";
   $("auth").textContent=user?"Log out":"Log in / Sign up";
   $("list").replaceChildren(...chats.filter(c=>c.msgs.length).map(c=>{const b=document.createElement("button");b.textContent=c.msgs[0].content.slice(0,24);b.onclick=()=>{if(!busy){cur=c;render()}};return b}));
   $("log").replaceChildren();
-  if(cur.msgs.length)cur.msgs.forEach(bubble);else bubble({content:"What can I help you code today?"});
+  if(cur.msgs.length)cur.msgs.forEach(bubble);else{const h=document.createElement("div");h.className="hello";h.textContent="Good to see you. What are we building?";$("log").append(h)}
 }
 const fresh=()=>{cur={msgs:[]};render()};
 function load(u){user=u;chats=u?get("chats:"+u.id,[]):[];fresh()}
@@ -29,14 +30,36 @@ async function sign(kind){
   $("pass").value="";
   if(error)$("note").textContent=error.message;
   else if(data.session)$("dlg").close();
-  else $("note").textContent="Check your email to confirm your account.";
+  else{$("otp").hidden=false;$("note").textContent="We sent a code to your email.";}
 }
+$("verify").onclick=async()=>{
+  const email=$("email").value.trim(),token=$("code").value.trim();
+  if(!sb||!email||!token){$("note").textContent="Enter your email and the code.";return}
+  const {error}=await sb.auth.verifyOtp({email,token,type:"email"});
+  if(error){$("note").textContent=error.message;return}
+  $("code").value="";$("otp").hidden=true;$("dlg").close();
+};
+const oauth=async provider=>{
+  if(!sb){$("note").textContent="Accounts are not set up yet.";return}
+  const {error}=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
+  if(error)$("note").textContent=error.message;
+};
+$("gh").onclick=()=>oauth("github");
+$("gg").onclick=()=>oauth("google");
 $("in").onclick=()=>sign("signInWithPassword");
 $("up").onclick=()=>sign("signUp");
 $("auth").onclick=async()=>{if(busy)return;if(user)await sb.auth.signOut();else $("dlg").showModal()};
-$("x").onclick=()=>$("dlg").close();
-$("pro").onclick=()=>$("plans").showModal();
-$("y").onclick=()=>$("plans").close();
+document.querySelectorAll("[data-close]").forEach(b=>b.onclick=()=>b.closest("dialog").close());
+$("plansBtn").onclick=()=>$("plans").showModal();
+$("helpBtn").onclick=()=>$("help").showModal();
+$("add").onclick=()=>$("file").click();
+$("file").onchange=async()=>{
+  const f=$("file").files[0];$("file").value="";
+  if(!f)return;
+  if(f.size>6000){$("chip").textContent="File too large (max 6 KB).";file=null;return}
+  file={name:f.name,text:await f.text()};$("chip").textContent="📎 "+f.name;
+};
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("f").requestSubmit()}};
 $("new").onclick=()=>{if(!busy)fresh()};
 $("f").onsubmit=async e=>{
   e.preventDefault();
@@ -44,15 +67,20 @@ $("f").onsubmit=async e=>{
   if(!q||busy)return;
   if(!user&&used>=3){$("dlg").showModal();$("note").textContent="Trial finished. Sign up to continue.";return}
   busy=true;$("send").disabled=true;$("q").value="";
-  const chat=cur,list=chats,who=user,msg={role:"user",content:q};
+  const content=file?q+"\n\nFile "+file.name+":\n"+file.text:q;file=null;$("chip").textContent="";
+  if(!chat_has())$("log").replaceChildren();
+  const chat=cur,list=chats,who=user,msg={role:"user",content};
   bubble(msg);const out=bubble({content:"…"});
   try{
     if(!navigator.gpu)throw new Error("This browser does not support WebGPU.");
-    if(!engine){
+    const model=$("model").value;
+    if(!engine||loaded!==model){
+      if(engine){await engine.unload();engine=null}
       const {CreateMLCEngine}=await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm");
-      engine=await CreateMLCEngine("Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC",{initProgressCallback:p=>out.textContent="Loading model (first time about 1 GB): "+Math.round(p.progress*100)+"%"});
+      engine=await CreateMLCEngine(model,{initProgressCallback:p=>out.textContent="Loading model (first time is a large download): "+Math.round(p.progress*100)+"%"});
+      loaded=model;
     }
-    const stream=await engine.chat.completions.create({stream:true,temperature:.2,max_tokens:who?800:350,messages:[{role:"system",content:"You are a helpful coding assistant. Give short working code and a brief explanation. Reply in the user's language."},...chat.msgs.slice(-4),msg]});
+    const stream=await engine.chat.completions.create({stream:true,temperature:.2,max_tokens:who?800:350,messages:[{role:"system",content:"You are a helpful coding assistant. Give short working code and a brief explanation. Reply in the user's language."},...chat.msgs.slice(-2),msg]});
     let text="";
     for await(const c of stream){text+=c.choices[0]?.delta.content||"";out.textContent=text;$("log").scrollTop=1e9}
     if(!list.includes(chat))list.unshift(chat);
