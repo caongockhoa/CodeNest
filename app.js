@@ -45,7 +45,6 @@ const oauth=async provider=>{
   if(error)$("note").textContent=error.message;
 };
 $("gh").onclick=()=>oauth("github");
-$("gg").onclick=()=>oauth("google");
 $("in").onclick=()=>sign("signInWithPassword");
 $("up").onclick=()=>sign("signUp");
 $("auth").onclick=async()=>{if(busy)return;if(user)await sb.auth.signOut();else $("dlg").showModal()};
