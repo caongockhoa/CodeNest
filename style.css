@@ -35,3 +35,14 @@ aside button{padding:8px 10px;font-size:.9rem;border-color:#2e2e34}
 main{margin:4px;padding:8px}input,textarea,select{font-size:16px}
 .bar select{flex:1}#dlg>button{width:100%}
 }
+#settings input{width:auto}
+.set{display:grid;grid-template-columns:180px 1fr;gap:16px;min-height:280px;margin-bottom:10px}
+.set nav{display:flex;flex-direction:column;gap:4px}.set nav button{text-align:left}
+.set label{display:block;margin-bottom:14px}.set textarea{border:1px solid #2e2e34}
+@media(max-width:600px){.set{grid-template-columns:1fr}.set nav{flex-direction:row;flex-wrap:wrap}}
+.loading::before{content:"</>";display:inline-block;overflow:hidden;white-space:nowrap;width:3ch;font:700 3rem monospace;color:#b4ff39;border-right:3px solid #38e1ff;animation:type 1.4s steps(3) infinite}
+.loading::after{content:"";display:block;height:3px;width:var(--p,0%);max-width:160px;background:#b4ff39}
+@keyframes type{0%{width:0}75%,100%{width:3ch}}
+body.light,body.light main,body.light aside,body.light dialog,body.light form,body.light .card{background:#fff;color:#17171a}
+body.light aside{background:#f2f2f4}body.light button:not(.main),body.light input,body.light select,body.light textarea,body.light .me{background:#f2f2f4;color:#17171a}
+body.light #send{background:#17171a;color:#fff}body.light .loading::before{color:#3c7a00}
