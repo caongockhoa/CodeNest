@@ -76,18 +76,59 @@ $("f").onsubmit=async e=>{
     if(!navigator.gpu)throw new Error("This browser does not support WebGPU.");
     const model=$("model").value;
     if(!engine||loaded!==model){
+      out.textContent="";out.classList.add("loading");
       if(engine){await engine.unload();engine=null}
       const {CreateMLCEngine}=await import("https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm");
-      engine=await CreateMLCEngine(model,{initProgressCallback:p=>out.textContent="Loading model (first time is a large download): "+Math.round(p.progress*100)+"%"});
+      engine=await CreateMLCEngine(model,{initProgressCallback:p=>out.style.setProperty("--p",p.progress*100+"%")});
       loaded=model;
+      out.classList.remove("loading");out.textContent="…";
     }
-    const stream=await engine.chat.completions.create({stream:true,temperature:.2,max_tokens:who?800:350,messages:[{role:"system",content:"You are a helpful coding assistant. Give short working code and a brief explanation. Reply in the user's language."},...chat.msgs.slice(-2),msg]});
+    const stream=await engine.chat.completions.create({stream:true,temperature:.2,max_tokens:who?800:350,messages:[{role:"system",content:systemPrompt()},...chat.msgs.slice(-2),msg]});
     let text="";
     for await(const c of stream){text+=c.choices[0]?.delta.content||"";out.textContent=text;$("log").scrollTop=1e9}
     if(!list.includes(chat))list.unshift(chat);
     chat.msgs.push(msg,{role:"assistant",content:text});
     if(who)set("chats:"+who.id,list);else set("guestUsed",++used);
     if(user?.id===who?.id){cur=chat;render()}
-  }catch(err){out.textContent="Error: "+err.message}
+  }catch(err){out.classList.remove("loading");out.textContent="Error: "+err.message}
   busy=false;$("send").disabled=false;
+};
+
+// Settings (saved on this device)
+const prefs={size:"16px",theme:"dark",model:$("model").value,enter:true,nick:"",lang:"",style:"brief",custom:"",...get("prefs",{})};
+const fields=["theme","size","defModel","enter","nick","lang","style","custom"];
+const key=id=>id==="defModel"?"model":id;
+function systemPrompt(){
+  return "You are a helpful coding assistant. Give working code. "+(prefs.style==="brief"?"Explain briefly. ":"Explain step by step for a beginner. ")+(prefs.lang?"Reply in "+prefs.lang+". ":"Reply in the user's language. ")+(prefs.nick?"Call the user "+prefs.nick+". ":"")+prefs.custom;
+}
+$("defModel").innerHTML=$("model").innerHTML;
+const applyPrefs=()=>{
+  fields.forEach(id=>{if(id==="enter")$(id).checked=prefs.enter;else $(id).value=prefs[key(id)]});
+  $("log").style.fontSize=$("q").style.fontSize=prefs.size;
+  document.body.classList.toggle("light",prefs.theme==="light");
+};
+applyPrefs();$("model").value=prefs.model;
+fields.forEach(id=>$(id).onchange=()=>{
+  prefs[key(id)]=id==="enter"?$(id).checked:$(id).value;
+  if(id==="defModel")$("model").value=prefs.model;
+  set("prefs",prefs);applyPrefs();
+});
+const tab=name=>document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==name);
+document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
+$("setBtn").onclick=()=>{
+  $("acc").textContent=user?"Signed in as "+(user.email||"your account"):"You are using the guest trial.";
+  $("accBtn").textContent=user?"Log out":"Log in / Sign up";$("settings").showModal();
+};
+$("accBtn").onclick=()=>{$("settings").close();$("auth").click()};
+$("export").onclick=()=>{
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(chats,null,2)],{type:"application/json"}));
+  a.download="codenest-chats.json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$("q").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing&&prefs.enter){e.preventDefault();$("f").requestSubmit()}};
+let armed=false;
+$("wipe").onclick=()=>{
+  if(busy)return;
+  if(!armed){armed=true;$("wipe").textContent="Click again to delete";return}
+  armed=false;$("wipe").textContent="Delete all chats";
+  chats.length=0;if(user)set("chats:"+user.id,chats);fresh();$("settings").close();
 };
