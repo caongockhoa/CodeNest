@@ -47,7 +47,6 @@ const oauth=async provider=>{
 $("gh").onclick=()=>oauth("github");
 $("nt").onclick=()=>oauth("notion");
 $("dc").onclick=()=>oauth("discord");
-$("zm").onclick=()=>oauth("zoom");
 $("sp").onclick=()=>oauth("spotify");
 $("in").onclick=()=>sign("signInWithPassword");
 $("up").onclick=()=>sign("signUp");
@@ -92,4 +91,5 @@ $("f").onsubmit=async e=>{
     if(user?.id===who?.id){cur=chat;render()}
   }catch(err){out.textContent="Error: "+err.message}
   busy=false;$("send").disabled=false;
+  
 };
