@@ -23,3 +23,15 @@ dialog.wide{width:min(820px,94vw)}dialog input{width:100%;margin:5px 0}
 .card{border:1px solid #2e2e34;border-radius:14px;padding:14px}
 @media(max-width:700px){.app{grid-template-columns:1fr;grid-template-rows:auto 1fr}aside{max-height:30vh}.hello{margin-top:8vh;font-size:1.4rem}}
 #dlg>button{margin:3px 0}
+dialog{max-height:90dvh;overflow-y:auto}
+@media(max-width:700px){
+.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
+aside{flex-direction:row;flex-wrap:wrap;align-items:center;max-height:none;overflow:visible;padding:8px;border-bottom:1px solid #2e2e34}
+aside button{padding:8px 10px;font-size:.9rem;border-color:#2e2e34}
+.logo{width:100%;padding:0}aside small,#helpBtn{display:none}
+#list{order:9;flex:none;width:100%;flex-direction:row;overflow-x:auto}#list button{white-space:nowrap}
+#list:empty{display:none}
+#auth{background:#fff;color:#000;font-weight:700;margin-left:auto}
+main{margin:4px;padding:8px}input,textarea,select{font-size:16px}
+.bar select{flex:1}#dlg>button{width:100%}
+}
