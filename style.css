@@ -46,3 +46,5 @@ main{margin:4px;padding:8px}input,textarea,select{font-size:16px}
 body.light,body.light main,body.light aside,body.light dialog,body.light form,body.light .card{background:#fff;color:#17171a}
 body.light aside{background:#f2f2f4}body.light button:not(.main),body.light input,body.light select,body.light textarea,body.light .me{background:#f2f2f4;color:#17171a}
 body.light #send{background:#17171a;color:#fff}body.light .loading::before{color:#3c7a00}
+#tools{display:flex;flex-wrap:wrap;gap:2px}#tools[hidden]{display:none}#tools button{font-size:.8rem;padding:5px}pre{overflow-x:auto;background:#000;color:#b4ff39;padding:12px;border-radius:10px}.set{min-height:360px}aside>*{flex-shrink:0}
+.ico{width:18px;height:18px;vertical-align:-4px;background:#fff;padding:2px;border-radius:4px}#helpBtn[hidden]{display:none}
