@@ -7,8 +7,9 @@ let sb,user=null,chats=[],cur,engine,loaded,file=null,busy=false,used=get("guest
 const bubble=m=>{const d=document.createElement("div");d.className=m.role==="user"?"m me":"m";d.textContent=m.content;$("log").append(d);$("log").scrollTop=1e9;return d};
 function render(){
   $("who").textContent=user?user.email:"Guest trial: "+Math.max(0,3-used)+" messages left";
+  $("helpBtn").hidden=!!user;
   $("auth").textContent=user?"Log out":"Log in / Sign up";
-  $("list").replaceChildren(...chats.filter(c=>c.msgs.length).map(c=>{const b=document.createElement("button");b.textContent=c.msgs[0].content.slice(0,24);b.onclick=()=>{if(!busy){cur=c;render()}};return b}));
+  sidebar();
   $("log").replaceChildren();
   if(cur.msgs.length)cur.msgs.forEach(bubble);else{const h=document.createElement("div");h.className="hello";h.textContent="Good to see you. What are we building?";$("log").append(h)}
 }
@@ -30,7 +31,7 @@ async function sign(kind){
   $("pass").value="";
   if(error)$("note").textContent=error.message;
   else if(data.session)$("dlg").close();
-  else{$("otp").hidden=false;$("note").textContent="We sent a code to your email.";}
+  else $("note").textContent="Check your email and click the confirmation link.";
 }
 $("verify").onclick=async()=>{
   const email=$("email").value.trim(),token=$("code").value.trim();
@@ -88,6 +89,7 @@ $("f").onsubmit=async e=>{
     for await(const c of stream){text+=c.choices[0]?.delta.content||"";out.textContent=text;$("log").scrollTop=1e9}
     if(!list.includes(chat))list.unshift(chat);
     chat.msgs.push(msg,{role:"assistant",content:text});
+    afterReply(text);
     if(who)set("chats:"+who.id,list);else set("guestUsed",++used);
     if(user?.id===who?.id){cur=chat;render()}
   }catch(err){out.classList.remove("loading");out.textContent="Error: "+err.message}
@@ -96,26 +98,28 @@ $("f").onsubmit=async e=>{
 
 // Settings (saved on this device)
 const prefs={size:"16px",theme:"dark",model:$("model").value,enter:true,nick:"",lang:"",style:"brief",custom:"",...get("prefs",{})};
-const fields=["theme","size","defModel","enter","nick","lang","style","custom"];
+const PLUGINS={bug:" Find the bug, explain the cause, then fix it.",teach:" Teach like a patient teacher with a small exercise.",secure:" Point out security risks in the code.",web:" For web pages, make responsive and accessible designs."};
+const fields=["speak","beep","review","theme","size","defModel","enter","nick","lang","style","custom"];
 const key=id=>id==="defModel"?"model":id;
 function systemPrompt(){
-  return "You are a helpful coding assistant. Give working code. "+(prefs.style==="brief"?"Explain briefly. ":"Explain step by step for a beginner. ")+(prefs.lang?"Reply in "+prefs.lang+". ":"Reply in the user's language. ")+(prefs.nick?"Call the user "+prefs.nick+". ":"")+prefs.custom;
+  return "You are a helpful coding assistant. Give working code. "+(prefs.style==="brief"?"Explain briefly. ":"Explain step by step for a beginner. ")+(prefs.lang?"Reply in "+prefs.lang+". ":"Reply in the user's language. ")+(prefs.nick?"Call the user "+prefs.nick+". ":"")+prefs.custom+(prefs.review?" Double-check the code for errors before answering.":"")+(prefs.plugins||[]).map(p=>PLUGINS[p]).join("");
 }
 $("defModel").innerHTML=$("model").innerHTML;
 const applyPrefs=()=>{
-  fields.forEach(id=>{if(id==="enter")$(id).checked=prefs.enter;else $(id).value=prefs[key(id)]});
+  fields.forEach(id=>{const el=$(id);if(el.type==="checkbox")el.checked=!!prefs[key(id)];else el.value=prefs[key(id)]});
   $("log").style.fontSize=$("q").style.fontSize=prefs.size;
   document.body.classList.toggle("light",prefs.theme==="light");
 };
 applyPrefs();$("model").value=prefs.model;
 fields.forEach(id=>$(id).onchange=()=>{
-  prefs[key(id)]=id==="enter"?$(id).checked:$(id).value;
+  prefs[key(id)]=$(id).type==="checkbox"?$(id).checked:$(id).value;
   if(id==="defModel")$("model").value=prefs.model;
   set("prefs",prefs);applyPrefs();
 });
 const tab=name=>document.querySelectorAll("[data-panel]").forEach(p=>p.hidden=p.dataset.panel!==name);
 document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.dataset.tab));
 $("setBtn").onclick=()=>{
+  fillPanels();
   $("acc").textContent=user?"Signed in as "+(user.email||"your account"):"You are using the guest trial.";
   $("accBtn").textContent=user?"Log out":"Log in / Sign up";$("settings").showModal();
 };
@@ -132,3 +136,47 @@ $("wipe").onclick=()=>{
   armed=false;$("wipe").textContent="Delete all chats";
   chats.length=0;if(user)set("chats:"+user.id,chats);fresh();$("settings").close();
 };
+
+// Sidebar, archive, library and plugins
+function keep(){if(user)set("chats:"+user.id,chats)}
+function chatButton(c){const b=document.createElement("button");b.textContent=(c===cur?"● ":"")+c.msgs[0].content.slice(0,24);b.onclick=()=>{if(!busy){cur=c;render()}};return b}
+function sidebar(){
+  const q=$("search").value.toLowerCase(),list=chats.filter(c=>c.msgs.length&&!c.arch&&c.msgs.some(m=>m.content.toLowerCase().includes(q)));
+  const groups=new Map();
+  for(const c of [...list].sort((a,b)=>(b.pinned?2:b.proj?1:0)-(a.pinned?2:a.proj?1:0))){const g=c.pinned?"📌 Pinned":c.proj?"📁 "+c.proj:"Recent";if(!groups.has(g))groups.set(g,[]);groups.get(g).push(c)}
+  $("list").replaceChildren(...[...groups].flatMap(([g,cs])=>{const t=document.createElement("small");t.textContent=g;return [t,...cs.map(chatButton)]}));
+  $("tools").hidden=!cur.msgs.length;
+}
+$("search").oninput=sidebar;
+document.querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{
+  if(busy||!cur.msgs.length)return;
+  const act=b.dataset.act;
+  if(act==="proj"){$("pname").hidden=false;$("pname").value=cur.proj||"";$("pname").focus();return}
+  if(act==="pin")cur.pinned=!cur.pinned;
+  if(act==="arch"){cur.arch=true;keep();fresh();return}
+  if(act==="del"){chats.splice(chats.indexOf(cur),1);keep();fresh();return}
+  keep();sidebar();
+});
+$("pname").onkeydown=e=>{if(e.key==="Enter"){cur.proj=$("pname").value.trim();$("pname").hidden=true;keep();sidebar()}};
+function fillPanels(){
+  const size=new Blob([JSON.stringify(chats)]).size;
+  $("usage").textContent=chats.filter(c=>c.msgs.length).length+" chats, about "+Math.ceil(size/1024)+" KB.";
+  $("archList").replaceChildren(...chats.filter(c=>c.arch).map(c=>{const b=document.createElement("button");b.textContent="Restore: "+c.msgs[0].content.slice(0,30);b.onclick=()=>{c.arch=false;keep();sidebar();fillPanels()};return b}));
+  if(!$("archList").children.length)$("archList").textContent="No archived chats.";
+}
+$("libBtn").onclick=()=>{
+  const blocks=chats.flatMap(c=>c.msgs).filter(m=>m.role==="assistant").flatMap(m=>[...m.content.matchAll(/```[\w-]*\n([\s\S]*?)```/g)].map(x=>x[1]));
+  $("libList").replaceChildren(...blocks.map(code=>{const d=document.createElement("div"),p=document.createElement("pre"),b=document.createElement("button");p.textContent=code;b.textContent="Copy";b.onclick=()=>navigator.clipboard.writeText(code).then(()=>b.textContent="Copied");d.append(p,b);return d}));
+  if(!blocks.length)$("libList").textContent="No code yet. Code from AI answers will appear here.";
+  $("lib").showModal();
+};
+$("plugBtn").onclick=()=>$("plug").showModal();
+document.querySelectorAll("[data-plug]").forEach(x=>{
+  x.checked=(prefs.plugins||[]).includes(x.dataset.plug);
+  x.onchange=()=>{prefs.plugins=[...document.querySelectorAll("[data-plug]:checked")].map(i=>i.dataset.plug);set("prefs",prefs)};
+});
+function afterReply(text){
+  if(prefs.speak&&window.speechSynthesis){speechSynthesis.cancel();speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/```[\s\S]*?```/g,"")))}
+  if(prefs.beep){try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.start();o.stop(a.currentTime+.15)}catch{}}
+}
+sidebar();
