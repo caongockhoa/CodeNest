@@ -31,15 +31,8 @@ async function sign(kind){
   $("pass").value="";
   if(error)$("note").textContent=error.message;
   else if(data.session)$("dlg").close();
-  else $("note").textContent="Check your email and click the confirmation link.";
+  else $("note").textContent="Could not sign you in. This email may already be registered: try Log in.";
 }
-$("verify").onclick=async()=>{
-  const email=$("email").value.trim(),token=$("code").value.trim();
-  if(!sb||!email||!token){$("note").textContent="Enter your email and the code.";return}
-  const {error}=await sb.auth.verifyOtp({email,token,type:"email"});
-  if(error){$("note").textContent=error.message;return}
-  $("code").value="";$("otp").hidden=true;$("dlg").close();
-};
 const oauth=async provider=>{
   if(!sb){$("note").textContent="Accounts are not set up yet.";return}
   const {error}=await sb.auth.signInWithOAuth({provider,options:{redirectTo:location.origin+location.pathname}});
